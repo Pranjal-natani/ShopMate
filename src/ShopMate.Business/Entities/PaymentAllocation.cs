@@ -6,17 +6,17 @@ namespace ShopMate.Business.Entities;
 /// </summary>
 public class PaymentAllocation
 {
-    public int Id { get; set; }
+    public int Id { get; init; }
 
-    public int PaymentId { get; set; }
+    public int PaymentId { get; init; }
 
-    public int CreditSaleId { get; set; }
+    public int CreditSaleId { get; init; }
 
-    public int CustomerId { get; set; }
+    public int CustomerId { get; init; }
 
-    public decimal Amount { get; set; }
+    public decimal Amount { get; init; }
 
-    public Payment Payment { get; set; } = null!;
+    public Payment Payment { get; init; } = null!;
 
-    public CreditSale CreditSale { get; set; } = null!;
+    public CreditSale CreditSale { get; init; } = null!;
 }

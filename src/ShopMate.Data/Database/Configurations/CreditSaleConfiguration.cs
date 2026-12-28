@@ -27,6 +27,16 @@ public class CreditSaleConfiguration : IEntityTypeConfiguration<CreditSale>
         builder.Property(s => s.OutstandingAmount)
             .HasComputedColumnSql("[TotalAmount] - [PaidAmount]", stored: true);
 
+        // Counts corrections; existing rows start at 0. CorrectionCount and PaidAmount are concurrency tokens: every
+        // UPDATE of a sale (payment allocation, reversal or correction) checks both, so a correction prepared before a
+        // payment or reversal of the same sale committed (or the other way round) fails with a conflict (409) instead
+        // of being saved on top of the other change.
+        builder.Property(s => s.CorrectionCount).HasDefaultValue(0).IsConcurrencyToken();
+        builder.Property(s => s.PaidAmount).IsConcurrencyToken();
+        builder.ToTable(t => t.HasCheckConstraint("CK_CreditSales_CorrectionCount", "[CorrectionCount] >= 0"));
+
+        IdempotencyConfiguration.Configure(builder, "CreditSales", s => s.IdempotencyKey, s => s.IdempotencyRequestHash);
+
         // Target of the composite foreign key from PaymentAllocation (same-customer rule).
         builder.HasAlternateKey(s => new { s.Id, s.CustomerId }).HasName("AK_CreditSales_Id_CustomerId");
 

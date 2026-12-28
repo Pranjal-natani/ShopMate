@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ShopMate.Business.Entities;
+using ShopMate.Business.Enums;
 
 namespace ShopMate.Data.Database.Configurations;
 
@@ -8,7 +9,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     public void Configure(EntityTypeBuilder<Product> builder)
     {
-        builder.ToTable(t => t.HasCheckConstraint("CK_Products_SellingPrice", "[SellingPrice] > 0"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_Products_SellingPrice", "[SellingPrice] > 0");
+            t.HasCheckConstraint("CK_Products_Unit", EnumCheck.In<MeasurementUnit>("Unit"));
+        });
 
         builder.Property(p => p.Name).HasMaxLength(100).IsRequired();
 

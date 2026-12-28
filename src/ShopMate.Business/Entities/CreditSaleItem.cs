@@ -31,8 +31,25 @@ public class CreditSaleItem
     public Product Product { get; set; } = null!;
 
     /// <summary>
+    /// Copies the product's current name, unit and price (from the database, never from the client)
+    /// and calculates the line total.
+    /// </summary>
+    public static CreditSaleItem FromProduct(Product product, decimal quantity)
+    {
+        return new CreditSaleItem
+        {
+            ProductId = product.Id,
+            ProductName = product.Name,
+            Unit = product.Unit,
+            UnitPrice = product.SellingPrice,
+            Quantity = quantity,
+            LineTotal = CalculateLineTotal(quantity, product.SellingPrice)
+        };
+    }
+
+    /// <summary>
     /// The single rounding rule for line totals. Midpoints round away from zero, which matches
-    /// SQL Server's ROUND used in the database CHECK constraint.
+    /// the rounding the database uses to verify stored line totals.
     /// </summary>
     public static decimal CalculateLineTotal(decimal quantity, decimal unitPrice)
     {

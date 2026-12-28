@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
     <ProjectReference Include="..\ShopMate.Business\ShopMate.Business.csproj" />
@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -21,6 +22,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591 = "missing XML comment on public member". We document controllers, not every public member. -->
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>0cc4101a-a732-404e-8faa-e7d26cb4f4eb</UserSecretsId>
   </PropertyGroup>
 
 </Project>

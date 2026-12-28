@@ -27,7 +27,6 @@ public class ExceptionHandlingMiddleware
     {
         try
         {
-            // Run the rest of the pipeline. Any exception it throws lands in the catch blocks below.
             await _next(context);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
@@ -38,17 +37,29 @@ public class ExceptionHandlingMiddleware
         }
         catch (Exception exception) when (!context.Response.HasStarted)
         {
-            // The filter above means: if the response has already started, we cannot change the
-            // status code or body any more, so the exception is left to propagate.
+            // Once the response has started its status and body can no longer change, so the exception propagates.
             await WriteProblemDetailsAsync(context, exception);
         }
     }
 
     private async Task WriteProblemDetailsAsync(HttpContext context, Exception exception)
     {
-        var problem = exception is BusinessException businessException
-            ? CreateBusinessProblem(context, businessException)
-            : CreateUnexpectedProblem(context, exception);
+        var problem = exception switch
+        {
+            BusinessException businessException => CreateBusinessProblem(context, businessException),
+            NotFoundException notFound => CreateExpectedProblem(
+                context, notFound, StatusCodes.Status404NotFound, "Not found",
+                "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.5"),
+            ConflictException conflict => CreateExpectedProblem(
+                context, conflict, StatusCodes.Status409Conflict, "Conflict",
+                "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.10"),
+            // Kestrel rejected the request itself (for example a body over the size limit or a malformed body):
+            // a client error (400, 408, 413, ...), not a server failure.
+            BadHttpRequestException badRequest => CreateExpectedProblem(
+                context, badRequest, badRequest.StatusCode, "Bad request",
+                "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5"),
+            _ => CreateUnexpectedProblem(context, exception)
+        };
 
         // The traceId lets a user report a problem and lets us find the matching log entry.
         problem.Extensions["traceId"] = context.TraceIdentifier;
@@ -73,9 +84,23 @@ public class ExceptionHandlingMiddleware
         };
     }
 
+    private ProblemDetails CreateExpectedProblem(HttpContext context, Exception exception, int status, string title, string type)
+    {
+        // Expected situation (missing record, concurrent change): no stack trace needed. The message is user-safe.
+        _logger.LogInformation("{Title} on {Method} {Path}: {Message}",
+            title, context.Request.Method, context.Request.Path, exception.Message);
+
+        return new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = exception.Message,
+            Type = type
+        };
+    }
+
     private ProblemDetails CreateUnexpectedProblem(HttpContext context, Exception exception)
     {
-        // Unexpected situation: log the full exception, including the stack trace.
         _logger.LogError(exception, "Unhandled exception on {Method} {Path}",
             context.Request.Method, context.Request.Path);
 

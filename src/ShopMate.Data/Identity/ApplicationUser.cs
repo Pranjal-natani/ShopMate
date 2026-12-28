@@ -18,6 +18,12 @@ public class ApplicationUser : IdentityUser<int>
 
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>Who created this account. Null only for the seeded Admin.</summary>
+    /// <summary>Null only for the seeded Admin.</summary>
     public int? CreatedByUserId { get; set; }
+
+    /// <summary>
+    /// The password was set by someone else (the Shopkeeper, for a customer login). Until the user changes it with
+    /// POST /api/auth/change-password, only the /api/auth endpoints can be used. Cleared by a successful change.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
 }

@@ -489,3 +489,4 @@ appsettings.Production.json
 *.pfx
 secrets.json
 .env.*
+postman/ShopMate.local.postman_environment.json

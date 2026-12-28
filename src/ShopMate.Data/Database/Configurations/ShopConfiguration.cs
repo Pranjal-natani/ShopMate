@@ -21,5 +21,12 @@ public class ShopConfiguration : IEntityTypeConfiguration<Shop>
         builder.HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(s => s.CreatedByUserId);
+
+        // Set exactly once (UPDATE ... WHERE ShopkeeperUserId IS NULL): a second, simultaneous initial-Shopkeeper
+        // creation fails with a concurrency conflict and its account is rolled back with it.
+        builder.Property(s => s.ShopkeeperUserId).IsConcurrencyToken();
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(s => s.ShopkeeperUserId);
     }
 }
