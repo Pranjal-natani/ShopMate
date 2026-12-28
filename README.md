@@ -1,101 +1,205 @@
 # ShopMate – Smart Shop Credit & Recovery Management System
 
-ShopMate is a single-shop backend for managing customers, credit limits, products, itemized credit sales,
-payments (FIFO allocation), outstanding balances, due dates and customer account history.
+ShopMate is a single-shop credit management system that helps retailers manage customers, products, credit sales, payments, outstanding balances and due dates. Customers can access their own purchase history, payments and outstanding dues.
 
-Roles: Admin, Shopkeeper, Staff, Customer.
+## Technology Stack
 
-> **Status: Phase 1 – Backend Foundation.** The solution skeleton, database connection, Swagger, global
-> error handling and a database health check are in place. No business features (entities, migrations,
-> controllers, authentication) are implemented yet.
+| Layer | Technologies |
+|---|---|
+| Backend | .NET 10, ASP.NET Core Web API, C# |
+| Database | SQL Server, Entity Framework Core 10 |
+| Authentication | ASP.NET Core Identity, JWT |
+| Frontend | React 19, TypeScript 6, Vite 8 |
+| UI | Tailwind CSS 4, Radix UI |
+| Data management | TanStack Query, Axios |
+| Testing | xUnit, Moq, Vitest, React Testing Library |
+| Reports | QuestPDF, ClosedXML |
 
-## Implemented
+## Project Features
 
-| Area | What exists | Where |
-|---|---|---|
-| Solution | Three-project layered solution, SDK pinned to .NET 10 | `ShopMate.sln`, `global.json` |
-| Database connection | `ShopMateDbContext` registered with SQL Server (no entities yet) | `ShopMate.Data/Database/ShopMateDbContext.cs`, `ShopMate.Data/DependencyInjection.cs` |
-| API documentation | Swagger UI and OpenAPI JSON, **Development only** | `ShopMate.Server/Extensions/SwaggerExtensions.cs` |
-| Error handling | `BusinessException` → HTTP 400, any other exception → HTTP 500, both as `application/problem+json` with a `traceId`. Outside Development the 500 response hides exception details. | `ShopMate.Business/Exceptions/BusinessException.cs`, `ShopMate.Server/Middleware/ExceptionHandlingMiddleware.cs` |
-| Health check | `GET /health` returns `Healthy` (200) or `Unhealthy` (503) based on a database connection check | `ShopMate.Data/DependencyInjection.cs`, `ShopMate.Server/Program.cs` |
+- **Shop Management:** Admin initializes the shop and creates the Shopkeeper account.
+- **Staff Management:** Shopkeeper manages Staff accounts and permissions.
+- **Customer Management:** Register customers, manage profiles, credit limits and account status.
+- **Product Management:** Maintain product details, selling prices and units of measurement.
+- **Credit Sales:** Record itemized sales with decimal quantities and automatic credit-limit validation.
+- **Payment Management:** Record Cash and UPI payments with FIFO allocation.
+- **Customer Ledger:** Track purchases, payments, outstanding balances and dues.
+- **Due-date Tracking:** Every credit sale has a fixed due date of seven calendar days after the sale.
+- **Notifications:** In-app notifications and due-date reminders.
+- **Reports:** Generate sales, payment and outstanding balance reports in PDF and Excel.
+- **Audit History:** Maintain records of important changes, sale corrections and payment reversals.
 
-### Package versions
+## Architecture
 
-| Package | Version | Project |
-|---|---|---|
-| Microsoft.EntityFrameworkCore.SqlServer | 10.0.16 | ShopMate.Data |
-| Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore | 10.0.16 | ShopMate.Data |
-| Swashbuckle.AspNetCore | 10.3.1 | ShopMate.Server |
+ShopMate follows a layered backend architecture.
 
-## Planned (not implemented yet)
-
-- Entities: Shop, User, Customer, Product, CreditSale, CreditSaleItem, Payment, PaymentAllocation,
-  Notification, AuditLog
-- EF Core migrations
-- ASP.NET Core Identity with JWT bearer authentication and role-based authorization
-- Controllers and DTOs for the APIs in the requirements specification
-- Credit sales with credit-limit validation, FIFO payment allocation, customer ledger, reports
-- Due-date tracking and in-app notifications via `BackgroundService`
-- Audit logging
-- Level 2: credit-limit history, PDF/Excel report export
-- Tests: xUnit and Moq (unit and integration)
-- React frontend (later phase)
-
-## Solution structure
-
-```
-ShopMate.sln
-global.json                 Pins the .NET SDK version (10.0.405, latestFeature roll-forward)
-src/
-  ShopMate.Server/          Web API entry point: Program.cs, middleware, Swagger setup (controllers and DTOs later)
-  ShopMate.Business/        Business exceptions (models, rules, services and interfaces later; no EF Core, no HTTP)
-  ShopMate.Data/            DbContext and DI registration (entity configurations, migrations, repositories later)
-```
-
-Project references:
-
-```
-ShopMate.Server  -> ShopMate.Business
-ShopMate.Server  -> ShopMate.Data
-ShopMate.Data    -> ShopMate.Business
+```text
+ShopMate
+│
+├── src/
+│   ├── ShopMate.Server/     ASP.NET Core API
+│   ├── ShopMate.Business/   Entities, services and business rules
+│   └── ShopMate.Data/       EF Core, SQL Server and Identity
+│
+├── tests/
+│   └── ShopMate.Tests/      Backend automated tests
+│
+├── frontend/                React application
+│
+├── docs/                    Project documentation
+│
+└── postman/                 API collection
 ```
 
-`ShopMate.Business` references no other project, so business rules stay independent of the database and HTTP.
+The backend projects follow these dependencies:
+
+```text
+ShopMate.Server
+    ├── ShopMate.Business
+    └── ShopMate.Data
+             └── ShopMate.Business
+```
+
+The Business layer remains independent of database and HTTP implementation details.
+
+## User Roles
+
+| Role | Responsibilities |
+|---|---|
+| Admin | Initialize shop and manage the Shopkeeper account. |
+| Shopkeeper | Manage customers, products, staff, sales, payments and reports. |
+| Staff | Search customers, check available credit and record credit sales. |
+| Customer | View personal purchases, payments, dues and notifications. |
+
+## Branches and Implementation Status
+
+Development is currently maintained across three branches:
+
+| Branch | Implementation |
+|---|---|
+| `main` | Backend foundation, domain entities, Identity setup and initial database migration. |
+| `feature/backend-foundation` | Backend services, APIs, JWT authentication, reports, notifications, migrations and backend tests. |
+| `feature/frontend` | React application, frontend tests, documentation and Postman collection. |
+
+The two feature branches have not yet been merged into `main`.
+
+To run the complete application, use the backend from `feature/backend-foundation` and the frontend from `feature/frontend`.
 
 ## Prerequisites
 
-- .NET SDK 10.0.x (`dotnet --version`)
-- SQL Server (default local instance, Windows Authentication)
-- `dotnet-ef` global tool 10.0.x, needed once migrations are added
+- .NET SDK 10.0.405 or compatible .NET 10 SDK.
+- SQL Server (LocalDB, Express or Developer edition).
+- Node.js and npm.
+- EF Core CLI (`dotnet-ef`).
 
-## Database
+## Getting Started
 
-Development uses the `ShopMateDb_Dev` database on the local default SQL Server instance
-(see `appsettings.Development.json`). The application does **not** create the database: it must
-already exist, and later it will be created and updated through EF Core migrations.
+### 1. Clone the repository
 
-A separate, pre-existing `ShopMateDb` database on the same server is not used by this project and must not
-be modified.
+```bash
+git clone <repository-url>
+cd ShopMate
+```
 
-## Build and run
+### 2. Get the backend
 
-```powershell
+```bash
+git checkout feature/backend-foundation
+dotnet restore
+```
+
+### 3. Configure secrets
+
+Configure the JWT signing key and initial Admin credentials using .NET User Secrets:
+
+```bash
+cd src/ShopMate.Server
+
+dotnet user-secrets set "Jwt:SigningKey" "<your-secret-key>"
+dotnet user-secrets set "AdminBootstrap:Email" "<admin-email>"
+dotnet user-secrets set "AdminBootstrap:Password" "<admin-password>"
+
+cd ../..
+```
+
+Never commit credentials or production secrets.
+
+### 4. Configure the database
+
+Configure the SQL Server connection string using local development settings or environment variables.
+
+Apply migrations:
+
+```bash
+dotnet ef database update --project src/ShopMate.Data --startup-project src/ShopMate.Server
+```
+
+### 5. Run the backend
+
+```bash
 dotnet build ShopMate.sln
 dotnet run --project src/ShopMate.Server --launch-profile http
 ```
 
-| URL (http profile) | Available in |
-|---|---|
-| http://localhost:5034/swagger | Development only |
-| http://localhost:5034/swagger/v1/swagger.json | Development only |
-| http://localhost:5034/health | All environments |
+Backend URLs:
 
-## Configuration and secrets
+- Swagger: `http://localhost:5034/swagger`
+- Health check: `http://localhost:5034/health`
 
-Do not commit secrets. Local development settings live in `appsettings.Development.json`
-(Windows Authentication, so no password is stored). `appsettings.json` deliberately has no connection
-string, so other environments must supply `ConnectionStrings__DefaultConnection` (environment variable or
-user-secrets); the application fails at startup if it is missing.
+### 6. Run the frontend
 
-Secrets added later, such as the JWT signing key and bootstrap Admin credentials, must go in
-`dotnet user-secrets` or environment variables.
+Use a separate clone or worktree checked out to `feature/frontend`. From its `frontend/` directory:
+
+```bash
+npm install
+npm run dev
+```
+
+The frontend development server runs at `http://localhost:5173` and proxies API requests to the backend.
+
+## Testing
+
+### Backend
+
+From the backend branch:
+
+```bash
+dotnet test tests/ShopMate.Tests/ShopMate.Tests.csproj
+```
+
+SQL Server integration tests are opt-in and use a separate `ShopMateDb_Test` database.
+
+### Frontend
+
+From the frontend branch, inside `frontend/`:
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Important Business Rules
+
+- Available credit = Credit limit − Outstanding balance.
+- Only active customers can make credit purchases.
+- Sale prices and totals are calculated by the backend.
+- Product quantities support decimals where applicable.
+- Credit sales have a fixed seven-day payment period.
+- Payments are allocated using FIFO (oldest sale first).
+- Sales and payments use idempotency keys to prevent duplicate operations.
+- Financial records maintain correction and reversal history.
+- Inventory tracking and online payment gateway integration are outside the current project scope.
+
+## Security
+
+- JWT-based authentication and role-based authorization.
+- Password hashing through ASP.NET Core Identity.
+- Sensitive configuration stored using User Secrets or environment variables.
+- Server-side validation of financial operations.
+- Audit logging for important business changes.
+
+---
+
+**ShopMate** – Simplifying retail credit management and payment recovery.
