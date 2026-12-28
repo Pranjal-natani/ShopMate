@@ -8,13 +8,8 @@ using ShopMate.Data.Identity;
 
 namespace ShopMate.Data.Database;
 
-/// <summary>
-/// The EF Core gateway to the ShopMate database, including the ASP.NET Core Identity tables (integer keys).
-/// </summary>
 public class ShopMateDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>
 {
-    // The options (provider = SQL Server, connection string) are not decided here.
-    // They are supplied by dependency injection, see DependencyInjection.cs.
     public ShopMateDbContext(DbContextOptions<ShopMateDbContext> options)
         : base(options)
     {
@@ -38,12 +33,19 @@ public class ShopMateDbContext : IdentityDbContext<ApplicationUser, IdentityRole
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+    public DbSet<CreditLimitHistory> CreditLimitHistory => Set<CreditLimitHistory>();
+
+    public DbSet<CreditSaleCorrection> CreditSaleCorrections => Set<CreditSaleCorrection>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Money: decimal(18,2) by default. CreditSaleItem.Quantity overrides this with decimal(18,3).
         configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
 
-        // Enums are stored as readable strings, for example 'PartiallyPaid'.
+        // Every DateTime column holds UTC. SQL Server's datetime2 has no time zone, so values are read back as
+        // DateTimeKind.Utc and serialized with a "Z" suffix.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+
         configurationBuilder.Properties<CustomerStatus>().HaveConversion<string>().HaveMaxLength(20).AreUnicode(false);
         configurationBuilder.Properties<MeasurementUnit>().HaveConversion<string>().HaveMaxLength(20).AreUnicode(false);
         configurationBuilder.Properties<SaleStatus>().HaveConversion<string>().HaveMaxLength(20).AreUnicode(false);
@@ -53,11 +55,8 @@ public class ShopMateDbContext : IdentityDbContext<ApplicationUser, IdentityRole
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Creates the Identity tables (AspNetUsers, AspNetRoles, ...).
         base.OnModelCreating(modelBuilder);
 
-        // Picks up every IEntityTypeConfiguration<T> class in this assembly
-        // (the Database/Configurations folder), so we never register them one by one.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ShopMateDbContext).Assembly);
 
         // Financial history must be retained, so no ShopMate relationship cascades deletes

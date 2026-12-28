@@ -203,6 +203,54 @@ namespace ShopMate.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("ShopMate.Business.Entities.CreditLimitHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("NewCreditLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PreviousCreditLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CreditLimitHistory_CustomerId_FirstAssignment")
+                        .HasFilter("[PreviousCreditLimit] IS NULL");
+
+                    b.HasIndex("CustomerId", "ChangedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_CreditLimitHistory_CustomerId_ChangedAt");
+
+                    b.ToTable("CreditLimitHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CreditLimitHistory_Changed", "[PreviousCreditLimit] IS NULL OR [PreviousCreditLimit] <> [NewCreditLimit]");
+
+                            t.HasCheckConstraint("CK_CreditLimitHistory_NewCreditLimit", "[NewCreditLimit] >= 0");
+
+                            t.HasCheckConstraint("CK_CreditLimitHistory_PreviousCreditLimit", "[PreviousCreditLimit] IS NULL OR [PreviousCreditLimit] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("ShopMate.Business.Entities.CreditSale", b =>
                 {
                     b.Property<int>("Id")
@@ -210,6 +258,12 @@ namespace ShopMate.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CorrectionCount")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -223,6 +277,20 @@ namespace ShopMate.Data.Migrations
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("IdempotencyRequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<decimal>("OutstandingAmount")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasPrecision(18, 2)
@@ -230,6 +298,7 @@ namespace ShopMate.Data.Migrations
                         .HasComputedColumnSql("[TotalAmount] - [PaidAmount]", true);
 
                     b.Property<decimal>("PaidAmount")
+                        .IsConcurrencyToken()
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
@@ -259,6 +328,10 @@ namespace ShopMate.Data.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("DueDate"), new[] { "CustomerId" });
 
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CreditSales_IdempotencyKey");
+
                     b.HasIndex("SaleDate")
                         .HasDatabaseName("IX_CreditSales_SaleDate");
 
@@ -267,13 +340,84 @@ namespace ShopMate.Data.Migrations
 
                     b.ToTable("CreditSales", t =>
                         {
+                            t.HasCheckConstraint("CK_CreditSales_CorrectionCount", "[CorrectionCount] >= 0");
+
                             t.HasCheckConstraint("CK_CreditSales_DueDate", "[DueDate] = DATEADD(day, 7, [SaleDate])");
+
+                            t.HasCheckConstraint("CK_CreditSales_Idempotency", "LEN([IdempotencyKey]) > 0 AND LEN([IdempotencyRequestHash]) = 64");
 
                             t.HasCheckConstraint("CK_CreditSales_PaidAmount", "[PaidAmount] >= 0 AND [PaidAmount] <= [TotalAmount]");
 
                             t.HasCheckConstraint("CK_CreditSales_Status", "([Status] = 'Unpaid' AND [PaidAmount] = 0) OR ([Status] = 'PartiallyPaid' AND [PaidAmount] > 0 AND [PaidAmount] < [TotalAmount]) OR ([Status] = 'Paid' AND [PaidAmount] = [TotalAmount])");
 
                             t.HasCheckConstraint("CK_CreditSales_TotalAmount", "[TotalAmount] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShopMate.Business.Entities.CreditSaleCorrection", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CorrectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CorrectedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CreditSaleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NewItems")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("NewTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("PreviousItems")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("PreviousTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectedByUserId")
+                        .HasDatabaseName("IX_CreditSaleCorrections_CorrectedByUserId");
+
+                    b.HasIndex("CreditSaleId", "CustomerId", "CorrectedAt", "Id")
+                        .HasDatabaseName("IX_CreditSaleCorrections_CreditSaleId_CorrectedAt");
+
+                    b.ToTable("CreditSaleCorrections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CreditSaleCorrections_NewItems", "ISJSON([NewItems]) = 1");
+
+                            t.HasCheckConstraint("CK_CreditSaleCorrections_PaidAmount", "[PaidAmount] >= 0 AND [PaidAmount] <= [NewTotal]");
+
+                            t.HasCheckConstraint("CK_CreditSaleCorrections_PreviousItems", "ISJSON([PreviousItems]) = 1");
+
+                            t.HasCheckConstraint("CK_CreditSaleCorrections_Reason", "LEN([Reason]) > 0");
+
+                            t.HasCheckConstraint("CK_CreditSaleCorrections_Totals", "[PreviousTotal] > 0 AND [NewTotal] > 0");
                         });
                 });
 
@@ -327,6 +471,8 @@ namespace ShopMate.Data.Migrations
                             t.HasCheckConstraint("CK_CreditSaleItems_LineTotal", "[LineTotal] = ROUND([Quantity] * [UnitPrice], 2)");
 
                             t.HasCheckConstraint("CK_CreditSaleItems_Quantity", "[Quantity] > 0");
+
+                            t.HasCheckConstraint("CK_CreditSaleItems_Unit", "[Unit] IN ('Kg', 'Gram', 'Litre', 'Piece', 'Packet')");
 
                             t.HasCheckConstraint("CK_CreditSaleItems_UnitPrice", "[UnitPrice] > 0");
 
@@ -382,7 +528,7 @@ namespace ShopMate.Data.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("UserId")
+                    b.Property<int>("UserId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -397,14 +543,15 @@ namespace ShopMate.Data.Migrations
 
                     b.HasIndex("UserId")
                         .IsUnique()
-                        .HasDatabaseName("UX_Customers_UserId")
-                        .HasFilter("[UserId] IS NOT NULL");
+                        .HasDatabaseName("UX_Customers_UserId");
 
                     b.ToTable("Customers", t =>
                         {
                             t.HasCheckConstraint("CK_Customers_CreditLimit", "[CreditLimit] >= 0");
 
                             t.HasCheckConstraint("CK_Customers_OutstandingBalance", "[OutstandingBalance] >= 0");
+
+                            t.HasCheckConstraint("CK_Customers_Status", "[Status] IN ('Active', 'Inactive', 'Blocked')");
                         });
                 });
 
@@ -447,12 +594,19 @@ namespace ShopMate.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PaymentId");
+                    b.HasIndex("CreditSaleId", "CustomerId");
 
                     b.HasIndex("CreditSaleId", "Type")
                         .IsUnique()
-                        .HasDatabaseName("UX_Notifications_CreditSaleId_Type_Reminders")
-                        .HasFilter("[Type] IN ('DueSoon', 'Overdue')");
+                        .HasDatabaseName("UX_Notifications_CreditSaleId_Type")
+                        .HasFilter("[CreditSaleId] IS NOT NULL AND [Type] <> 'SaleCorrected'");
+
+                    b.HasIndex("PaymentId", "CustomerId");
+
+                    b.HasIndex("PaymentId", "Type")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Notifications_PaymentId_Type")
+                        .HasFilter("[PaymentId] IS NOT NULL");
 
                     b.HasIndex("CustomerId", "IsRead", "CreatedAt")
                         .IsDescending(false, false, true)
@@ -460,7 +614,9 @@ namespace ShopMate.Data.Migrations
 
                     b.ToTable("Notifications", t =>
                         {
-                            t.HasCheckConstraint("CK_Notifications_Reference", "([Type] IN ('SaleRecorded', 'DueSoon', 'Overdue') AND [CreditSaleId] IS NOT NULL AND [PaymentId] IS NULL) OR ([Type] = 'PaymentRecorded' AND [PaymentId] IS NOT NULL AND [CreditSaleId] IS NULL)");
+                            t.HasCheckConstraint("CK_Notifications_ReadAt", "([IsRead] = 1 AND [ReadAt] IS NOT NULL) OR ([IsRead] = 0 AND [ReadAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Notifications_Reference", "([Type] IN ('SaleRecorded', 'DueSoon', 'Overdue', 'SaleCorrected') AND [CreditSaleId] IS NOT NULL AND [PaymentId] IS NULL) OR ([Type] IN ('PaymentRecorded', 'PaymentReversed') AND [PaymentId] IS NOT NULL AND [CreditSaleId] IS NULL)");
                         });
                 });
 
@@ -482,6 +638,20 @@ namespace ShopMate.Data.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("IdempotencyRequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -494,21 +664,46 @@ namespace ShopMate.Data.Migrations
                     b.Property<int>("RecordedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReversedByUserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasAlternateKey("Id", "CustomerId")
                         .HasName("AK_Payments_Id_CustomerId");
 
-                    b.HasIndex("CustomerId");
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Payments_IdempotencyKey");
 
                     b.HasIndex("PaymentDate")
                         .HasDatabaseName("IX_Payments_PaymentDate");
 
                     b.HasIndex("RecordedByUserId");
 
+                    b.HasIndex("ReversedByUserId")
+                        .HasDatabaseName("IX_Payments_ReversedByUserId");
+
+                    b.HasIndex("CustomerId", "PaymentDate", "Id")
+                        .HasDatabaseName("IX_Payments_CustomerId_PaymentDate");
+
                     b.ToTable("Payments", t =>
                         {
                             t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_Payments_Idempotency", "LEN([IdempotencyKey]) > 0 AND LEN([IdempotencyRequestHash]) = 64");
+
+                            t.HasCheckConstraint("CK_Payments_Method", "[Method] IN ('Cash', 'Upi')");
+
+                            t.HasCheckConstraint("CK_Payments_Reversal", "([ReversedAt] IS NULL AND [ReversedByUserId] IS NULL AND [ReversalReason] IS NULL) OR ([ReversedAt] IS NOT NULL AND [ReversedByUserId] IS NOT NULL AND LEN([ReversalReason]) > 0)");
                         });
                 });
 
@@ -592,6 +787,8 @@ namespace ShopMate.Data.Migrations
                     b.ToTable("Products", t =>
                         {
                             t.HasCheckConstraint("CK_Products_SellingPrice", "[SellingPrice] > 0");
+
+                            t.HasCheckConstraint("CK_Products_Unit", "[Unit] IN ('Kg', 'Gram', 'Litre', 'Piece', 'Packet')");
                         });
                 });
 
@@ -623,12 +820,18 @@ namespace ShopMate.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(15)");
 
+                    b.Property<int?>("ShopkeeperUserId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.Property<byte>("SingletonKey")
                         .HasColumnType("tinyint");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ShopkeeperUserId");
 
                     b.HasIndex("SingletonKey")
                         .IsUnique()
@@ -681,6 +884,9 @@ namespace ShopMate.Data.Migrations
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("bit");
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
@@ -785,6 +991,23 @@ namespace ShopMate.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ShopMate.Business.Entities.CreditLimitHistory", b =>
+                {
+                    b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShopMate.Business.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("ShopMate.Business.Entities.CreditSale", b =>
                 {
                     b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
@@ -800,6 +1023,24 @@ namespace ShopMate.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("ShopMate.Business.Entities.CreditSaleCorrection", b =>
+                {
+                    b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CorrectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShopMate.Business.Entities.CreditSale", "CreditSale")
+                        .WithMany()
+                        .HasForeignKey("CreditSaleId", "CustomerId")
+                        .HasPrincipalKey("Id", "CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreditSale");
                 });
 
             modelBuilder.Entity("ShopMate.Business.Entities.CreditSaleItem", b =>
@@ -832,25 +1073,28 @@ namespace ShopMate.Data.Migrations
                     b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
                         .WithOne()
                         .HasForeignKey("ShopMate.Business.Entities.Customer", "UserId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ShopMate.Business.Entities.Notification", b =>
                 {
-                    b.HasOne("ShopMate.Business.Entities.CreditSale", null)
-                        .WithMany()
-                        .HasForeignKey("CreditSaleId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("ShopMate.Business.Entities.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ShopMate.Business.Entities.CreditSale", null)
+                        .WithMany()
+                        .HasForeignKey("CreditSaleId", "CustomerId")
+                        .HasPrincipalKey("Id", "CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ShopMate.Business.Entities.Payment", null)
                         .WithMany()
-                        .HasForeignKey("PaymentId")
+                        .HasForeignKey("PaymentId", "CustomerId")
+                        .HasPrincipalKey("Id", "CustomerId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -867,6 +1111,11 @@ namespace ShopMate.Data.Migrations
                         .HasForeignKey("RecordedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Customer");
                 });
@@ -899,6 +1148,11 @@ namespace ShopMate.Data.Migrations
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ShopMate.Data.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ShopkeeperUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ShopMate.Data.Identity.ApplicationUser", b =>

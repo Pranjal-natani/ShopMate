@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ShopMate.Business.Entities;
+using ShopMate.Business.Enums;
 
 namespace ShopMate.Data.Database.Configurations;
 
@@ -17,6 +18,8 @@ public class CreditSaleItemConfiguration : IEntityTypeConfiguration<CreditSaleIt
             t.HasCheckConstraint(
                 "CK_CreditSaleItems_WholeUnits",
                 "[Unit] NOT IN ('Piece', 'Packet') OR [Quantity] = FLOOR([Quantity])");
+            // Without this, an unknown unit would also pass the whole-units check above.
+            t.HasCheckConstraint("CK_CreditSaleItems_Unit", EnumCheck.In<MeasurementUnit>("Unit"));
         });
 
         builder.Property(i => i.ProductName).HasMaxLength(100).IsRequired();
