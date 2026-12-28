@@ -6,13 +6,10 @@ namespace ShopMate.Server.Extensions;
 public static class SwaggerExtensions
 {
     private const string ApiVersion = "v1";
+    private const string BearerSchemeName = "Bearer";
 
-    /// <summary>
-    /// Registers the services that generate the OpenAPI document (the machine-readable API description).
-    /// </summary>
     public static IServiceCollection AddSwaggerDocumentation(this IServiceCollection services)
     {
-        // Lets Swagger discover the controller endpoints.
         services.AddEndpointsApiExplorer();
 
         services.AddSwaggerGen(options =>
@@ -27,21 +24,29 @@ public static class SwaggerExtensions
                     "customer ledgers, reports and notifications."
             });
 
+            // Adds the "Authorize" button: paste the accessToken from POST /api/auth/login.
+            options.AddSecurityDefinition(BearerSchemeName, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Paste the accessToken returned by POST /api/auth/login (without the 'Bearer ' prefix)."
+            });
+            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(BearerSchemeName, document)] = []
+            });
+
             IncludeXmlComments(options);
         });
 
         return services;
     }
 
-    /// <summary>
-    /// Adds the middleware that serves the OpenAPI document and the Swagger UI page.
-    /// </summary>
     public static WebApplication UseSwaggerDocumentation(this WebApplication app)
     {
-        // Serves the JSON document at /swagger/v1/swagger.json
         app.UseSwagger();
 
-        // Serves the interactive page at /swagger
         app.UseSwaggerUI(options =>
         {
             options.SwaggerEndpoint($"/swagger/{ApiVersion}/swagger.json", $"ShopMate API {ApiVersion}");
@@ -52,8 +57,7 @@ public static class SwaggerExtensions
         return app;
     }
 
-    // Reads the /// comments from the XML file the compiler generates (see GenerateDocumentationFile
-    // in ShopMate.Server.csproj) and shows them as endpoint descriptions in Swagger.
+    // The endpoint descriptions come from the XML documentation file (GenerateDocumentationFile in the csproj).
     private static void IncludeXmlComments(Swashbuckle.AspNetCore.SwaggerGen.SwaggerGenOptions options)
     {
         var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
